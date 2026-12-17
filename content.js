@@ -4,14 +4,14 @@ const X_COM_FULL_WIDTH_STYLE_ID = 'x-com-full-width-style';
 function normalizeMaxWidth(value) {
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    if (!trimmed) return '100%';
+    if (!trimmed) return '1000px';
     // Bare number with no unit: treat as px (so "1500" -> "1500px")
     if (/^\d+(\.\d+)?$/.test(trimmed)) return `${trimmed}px`;
     // Anything else (1500px, 100%, 90vw, none...) is passed through
     return trimmed;
   }
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return `${value}px`;
-  return '100%';
+  return '1000px';
 }
 
 // Build the CSS used to (a) hide x.com sidebars and (b) stretch the center
@@ -20,24 +20,88 @@ function normalizeMaxWidth(value) {
 function getXComFullWidthCss(tweetMaxWidth) {
   const maxWidth = normalizeMaxWidth(tweetMaxWidth);
   return `
-    /* Hide left navigation and right trending/search sidebars */
+    /* New x.com layout (x-web): keep core left nav + bottom account switcher, hide clutter */
+    [data-app-frame-nav] > div > div:first-child,
+    [data-app-frame-nav] a[href="/i/connect_people"],
+    [data-app-frame-nav] a[href="/i/calls"],
+    [data-app-frame-nav] a[href="/i/grok"],
+    [data-app-frame-nav] a[href="/i/jf/creators/studio"],
+    [data-app-frame-nav] a[href="/compose/articles"],
+    [data-app-frame-nav] a[href="/i/premium_sign_up"],
+    [data-app-frame-nav] [data-testid="premium-signup-tab"],
+    [data-app-frame-nav] nav button[aria-haspopup="menu"] {
+      display: none !important;
+    }
+    /* New x.com layout (x-web): float right-sidebar search box at top-right and hide Premium / Trends / Who to follow */
+    [data-app-frame] main ~ * {
+      position: fixed !important;
+      top: 8px !important;
+      right: 16px !important;
+      width: 260px !important;
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+      z-index: 30 !important;
+    }
+    [data-app-frame] main ~ * > * {
+      position: static !important;
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+    }
+    [data-app-frame] main ~ * section:not(:has(input, [role="search"])),
+    [data-app-frame] main ~ * aside:not(:has(input, [role="search"])),
+    [data-app-frame] main ~ * nav:not(:has(input, [role="search"])),
+    [data-app-frame] main ~ * footer {
+      display: none !important;
+    }
+    /* Legacy x.com layout: hide left navigation and right trending/search sidebars */
+    header[role="banner"],
     [data-testid="sidebar"],
     nav[aria-label="Timeline: Timeline with posts"],
     [data-testid="sidebarColumn"],
     aside[aria-label="Timeline: Trending now"],
-    aside[role="complementary"],
-    header ~ div:first-child,
-    header ~ div:last-child {
+    aside[role="complementary"] {
       display: none !important;
     }
-    /* Expand the main element to fill the page */
+    /* Size tweet media so images/videos are comfortable without filling the whole screen */
+    [data-app-frame] main [id$="-attachments"] {
+      width: 100% !important;
+      max-width: 680px !important;
+    }
+    [data-app-frame] main [id$="-attachments"] img,
+    [data-app-frame] main [id$="-attachments"] video,
+    [data-app-frame] main [id$="-attachments"] [style*="aspect-ratio"] {
+      max-height: 560px !important;
+    }
+    /* New x.com layout (x-web): remove 1024px/1280px frame cap and expand CSS width vars */
+    [data-app-frame] {
+      max-width: 100% !important;
+      --x-main-column-width: ${maxWidth} !important;
+      --x-timeline-max-width: ${maxWidth} !important;
+    }
+    /* Keep left nav in column 1 and let main fill the remaining width */
+    [data-app-frame] > div {
+      grid-template-columns: auto minmax(0, 1fr) !important;
+    }
+    [data-app-frame] > div > div:not([data-app-frame-nav]) {
+      grid-column-start: 2 !important;
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+    [data-app-frame] main {
+      max-width: ${maxWidth} !important;
+      width: 100% !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+    }
+    /* Legacy x.com layout: expand the main element to fill the page */
     main[role="main"] {
       max-width: 100% !important;
       width: 100% !important;
       margin: 0 !important;
       padding: 0 !important;
     }
-    /* Primary (center) column takes the full available width */
+    /* Legacy primary (center) column takes the full available width */
     [data-testid="primaryColumn"] {
       max-width: 100% !important;
       width: 100% !important;
@@ -74,11 +138,12 @@ function getXComFullWidthCss(tweetMaxWidth) {
       max-width: 100% !important;
       width: 100% !important;
     }
-    /* Tweet media (images / videos / quoted tweets) also fills the row */
+    /* Tweet media (images / videos / quoted tweets) capped */
     [data-testid="tweetPhoto"] img,
     [data-testid="videoPlayer"] {
-      max-width: 100% !important;
-      width: 100% !important;
+      max-width: 680px !important;
+      max-height: 560px !important;
+      width: auto !important;
     }
   `;
 }
